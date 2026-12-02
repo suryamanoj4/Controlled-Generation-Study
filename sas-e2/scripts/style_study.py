@@ -60,6 +60,7 @@ STYLES = {
         "n_stat": 120,
         "n_clf_train": 45,
         "n_clf_eval": 25,
+        "source_split": False,
     },
 }
 
@@ -138,7 +139,7 @@ def _sample(docs: list[dict], n: int, rng: random.Random) -> list[dict]:
 
 
 def _split_by_source(pos: list[dict], neg: list[dict], rng: random.Random,
-                     holdout_fraction: float = 0.2) -> dict:
+                     holdout_fraction: float = 0.2, by_source: bool = True) -> dict:
     def by_source(docs):
         groups: dict[str, list[dict]] = {}
         for doc in docs:
@@ -146,6 +147,11 @@ def _split_by_source(pos: list[dict], neg: list[dict], rng: random.Random,
         return groups
 
     def split_groups(docs):
+        if not by_source:
+            docs = list(docs)
+            rng.shuffle(docs)
+            n_eval = max(1, int(round(len(docs) * holdout_fraction)))
+            return docs[n_eval:], docs[:n_eval]
         groups = by_source(docs)
         keys = list(groups)
         rng.shuffle(keys)
@@ -175,7 +181,7 @@ def prepare(args) -> int:
             continue
 
         rng = random.Random(seed + (0 if lang == "en" else 1))
-        split = _split_by_source(pos, neg, rng)
+        split = _split_by_source(pos, neg, rng, by_source=spec.get("source_split", True))
         # stat and clf-train come from the same train-source pool, disjoint by position.
         for side in ("pos", "neg"):
             docs = _sample(split[f"{side}_train"], 10_000, rng)
