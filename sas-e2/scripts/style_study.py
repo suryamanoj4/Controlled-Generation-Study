@@ -140,7 +140,7 @@ def _sample(docs: list[dict], n: int, rng: random.Random) -> list[dict]:
 
 def _split_by_source(pos: list[dict], neg: list[dict], rng: random.Random,
                      holdout_fraction: float = 0.2, by_source: bool = True) -> dict:
-    def by_source(docs):
+    def group_by_source(docs):
         groups: dict[str, list[dict]] = {}
         for doc in docs:
             groups.setdefault(str(doc.get("source", "unknown")), []).append(doc)
@@ -152,7 +152,7 @@ def _split_by_source(pos: list[dict], neg: list[dict], rng: random.Random,
             rng.shuffle(docs)
             n_eval = max(1, int(round(len(docs) * holdout_fraction)))
             return docs[n_eval:], docs[:n_eval]
-        groups = by_source(docs)
+        groups = group_by_source(docs)
         keys = list(groups)
         rng.shuffle(keys)
         n_eval = max(1, int(round(len(keys) * holdout_fraction)))
