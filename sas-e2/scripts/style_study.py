@@ -105,6 +105,20 @@ def script_ratio(text: str, lang: str) -> float:
     return sum(1 for c in letters if pattern.match(c)) / len(letters)
 
 
+STYLE_MARKERS = {
+    "thou", "thee", "thy", "thine", "doth", "hath", "dost", "art", "nay",
+    "forsooth", "prithee", "alas", "ere", "oft", "whence", "hither",
+    "thither", "wherefore", "sirrah", "anon", "betwixt", "troth",
+}
+
+
+def marker_per_1k(text: str) -> float:
+    words = re.findall(r"[a-zA-Z]+", text.lower())
+    if not words:
+        return 0.0
+    return 1000.0 * sum(1 for w in words if w in STYLE_MARKERS) / len(words)
+
+
 def rep4_ratio(text: str) -> float:
     words = text.split()
     if len(words) < 5:
@@ -425,6 +439,7 @@ def score_texts(vec, clf, texts: list[str], lang: str) -> dict:
         "word_mean": float(np.mean(words)) if words else None,
         "rep4_mean": float(np.mean([rep4_ratio(t) for t in texts])) if texts else None,
         "script_mean": float(np.mean([script_ratio(t, lang) for t in texts])) if texts else None,
+        "marker_per_1k": float(np.mean([marker_per_1k(t) for t in texts])) if texts else None,
     }
 
 
@@ -496,8 +511,11 @@ def run(args) -> int:
         metrics = score_texts(vec, clf, texts, lang)
         metrics["seconds"] = round(time.time() - t0, 1)
         condition_metrics[name] = metrics
-        for prompt, text in zip(prompts, texts):
-            all_rows.append({"condition": name, "prompt": prompt, "text": text, "lang": lang})
+        probs = clf.predict_proba(vec.transform(texts))[:, 1] if texts else []
+        for prompt, text, prob in zip(prompts, texts, probs):
+            all_rows.append({"condition": name, "prompt": prompt, "text": text,
+                             "lang": lang, "style_score": float(prob),
+                             "marker_per_1k": marker_per_1k(text)})
         print(f"[run:{lang}] {name}: style={metrics['style_mean']:.3f} "
               f"words={metrics['word_mean']:.1f} empty={metrics['empty_rate']:.2f} "
               f"({metrics['seconds']}s)", flush=True)
@@ -515,8 +533,11 @@ def run(args) -> int:
     metrics = score_texts(vec, clf, texts, lang)
     metrics["seconds"] = round(time.time() - t0, 1)
     condition_metrics["prompting"] = metrics
-    for prompt, text in zip(prompts, texts):
-        all_rows.append({"condition": "prompting", "prompt": prompt, "text": text, "lang": lang})
+    probs = clf.predict_proba(vec.transform(texts))[:, 1] if texts else []
+    for prompt, text, prob in zip(prompts, texts, probs):
+        all_rows.append({"condition": "prompting", "prompt": prompt, "text": text,
+                         "lang": lang, "style_score": float(prob),
+                         "marker_per_1k": marker_per_1k(text)})
     print(f"[run:{lang}] prompting: style={metrics['style_mean']:.3f} "
           f"words={metrics['word_mean']:.1f} ({metrics['seconds']}s)", flush=True)
 
