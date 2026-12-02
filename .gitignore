@@ -50,3 +50,5 @@ Thumbs.db
 .env
 .env.*
 *.local
+# SAS-E2 run artifacts (regenerable)
+sas-e2/artifacts/

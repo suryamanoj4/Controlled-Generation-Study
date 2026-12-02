@@ -73,7 +73,9 @@ _AUTHOR_MATCH = {
 
 
 def _pg_url(book_id: int) -> str:
-    return f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt"
+    # Project Gutenberg itself frequently rate-limits shared compute IPs (503 with a
+    # 6-hour Retry-After). The pglaf mirror serves the same cache/epub files.
+    return f"https://gutenberg.pglaf.org/cache/epub/{book_id}/pg{book_id}.txt"
 
 _GUTENDEX = "https://gutendex.com/books"
 _START_RE = re.compile(r"\*\*\* START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*", re.I | re.S)
