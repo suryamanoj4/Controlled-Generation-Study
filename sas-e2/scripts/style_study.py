@@ -354,8 +354,9 @@ def _render_prompt(tokenizer, prompt: str, system: str | None) -> str:
 
 def generate(model, tokenizer, prompts: list[str], system: str | None,
              layer: int | None = None, injection=None, max_new_tokens: int = 128,
-             batch_size: int = 4, seed: int = 0, temperature: float = 0.7,
-             top_p: float = 0.8, top_k: int = 20) -> list[str]:
+             min_new_tokens: int = 0, batch_size: int = 4, seed: int = 0,
+             temperature: float = 0.7, top_p: float = 0.8,
+             top_k: int = 20) -> list[str]:
     import torch
 
     device = next(model.parameters()).device
@@ -384,6 +385,7 @@ def generate(model, tokenizer, prompts: list[str], system: str | None,
                 out = model.generate(
                     **enc,
                     max_new_tokens=max_new_tokens,
+                    min_new_tokens=min_new_tokens,
                     do_sample=True,
                     temperature=temperature,
                     top_p=top_p,
@@ -505,6 +507,7 @@ def run(args) -> int:
         t0 = time.time()
         texts = generate(model, tokenizer, prompts, system, layer=layer,
                          injection=injection, max_new_tokens=args.max_new_tokens,
+                         min_new_tokens=args.min_new_tokens,
                          batch_size=args.batch_size, seed=args.seed,
                          temperature=args.temperature, top_p=args.top_p,
                          top_k=args.top_k)
@@ -527,8 +530,9 @@ def run(args) -> int:
                 for p in prompts]
     t0 = time.time()
     texts = generate(model, tokenizer, prompted, system, layer=None, injection=None,
-                     max_new_tokens=args.max_new_tokens, batch_size=args.batch_size,
-                     seed=args.seed, temperature=args.temperature, top_p=args.top_p,
+                     max_new_tokens=args.max_new_tokens, min_new_tokens=args.min_new_tokens,
+                     batch_size=args.batch_size, seed=args.seed,
+                     temperature=args.temperature, top_p=args.top_p,
                      top_k=args.top_k)
     metrics = score_texts(vec, clf, texts, lang)
     metrics["seconds"] = round(time.time() - t0, 1)
@@ -598,6 +602,7 @@ def parse_args() -> argparse.Namespace:
     p_run.add_argument("--random-seeds", type=int, default=2)
     p_run.add_argument("--random-alpha", type=float, default=2.0)
     p_run.add_argument("--max-new-tokens", type=int, default=128)
+    p_run.add_argument("--min-new-tokens", type=int, default=0)
     p_run.add_argument("--max-length", type=int, default=256)
     p_run.add_argument("--batch-size", type=int, default=4)
     p_run.add_argument("--temperature", type=float, default=0.7)
