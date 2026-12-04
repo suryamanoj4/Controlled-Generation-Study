@@ -52,11 +52,12 @@ def summarize(path: Path) -> None:
           f"random-null pass: {data['pass_random']}")
     print(f"- prompting delta: {data['prompting_vs_baseline']:+.3f}")
     print()
-    print("| condition | style mean | words | empty | marker/1k |")
-    print("|---|---:|---:|---:|---:|")
+    print("| condition | style mean | rep4 | words | empty | marker/1k |")
+    print("|---|---:|---:|---:|---:|---:|")
     for name, m in data["conditions"].items():
-        print(f"| {name} | {m['style_mean']:.3f} | {m['word_mean']:.1f} | "
-              f"{m['empty_rate']:.2f} | {m.get('marker_per_1k', float('nan')):.2f} |")
+        print(f"| {name} | {m['style_mean']:.3f} | {m.get('rep4_mean', float('nan')):.3f} | "
+              f"{m['word_mean']:.1f} | {m['empty_rate']:.2f} | "
+              f"{m.get('marker_per_1k', float('nan')):.2f} |")
     for a in ("plus_a2", "plus_a4", "plus_a8", "prompting"):
         d = paired_delta(rows, a, "random_s0_a2")
         if d:
