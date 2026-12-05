@@ -7,7 +7,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=6G
-#SBATCH --time=04:00:00
+#SBATCH --time=06:00:00
 #SBATCH --exclude=gnode011
 #SBATCH --output=/home2/manoj.pentakota/logs/style-final-%j.out
 

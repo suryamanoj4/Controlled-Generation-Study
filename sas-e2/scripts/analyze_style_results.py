@@ -24,12 +24,24 @@ def load_generations(path: Path) -> list[dict]:
     return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
 
 
-def paired_delta(rows: list[dict], a: str, b: str) -> dict | None:
-    """Per-prompt paired difference a-b when per-row style scores are present."""
+def paired_delta(rows: list[dict], a: str, b: str | list[str],
+                 reduce: str = "mean") -> dict | None:
+    """Per-prompt paired difference a-b when per-row style scores are present.
+
+    If b is a list, reduce the matching conditions per prompt with mean or max.
+    """
     by_a = {r["prompt"]: r["style_score"] for r in rows
             if r["condition"] == a and "style_score" in r}
-    by_b = {r["prompt"]: r["style_score"] for r in rows
-            if r["condition"] == b and "style_score" in r}
+    if isinstance(b, str):
+        by_b = {r["prompt"]: r["style_score"] for r in rows
+                if r["condition"] == b and "style_score" in r}
+    else:
+        grouped: dict[str, list[float]] = {}
+        for r in rows:
+            if r["condition"] in b and "style_score" in r:
+                grouped.setdefault(r["prompt"], []).append(r["style_score"])
+        fn = np.max if reduce == "max" else np.mean
+        by_b = {k: float(fn(v)) for k, v in grouped.items()}
     keys = sorted(set(by_a) & set(by_b))
     if not keys:
         return None
@@ -39,6 +51,14 @@ def paired_delta(rows: list[dict], a: str, b: str) -> dict | None:
     lo, hi = np.percentile(boot, [2.5, 97.5])
     return {"mean": float(d.mean()), "ci_lo": float(lo), "ci_hi": float(hi),
             "wins": int((d > 0).sum()), "n": len(d)}
+
+
+def fmt_delta(name: str, d: dict | None) -> str | None:
+    if not d:
+        return None
+    return (f"Paired {name}: {d['mean']:+.3f} "
+            f"[{d['ci_lo']:+.3f}, {d['ci_hi']:+.3f}], "
+            f"{d['wins']}/{d['n']} prompts positive")
 
 
 def summarize(path: Path) -> None:
@@ -58,12 +78,23 @@ def summarize(path: Path) -> None:
         print(f"| {name} | {m['style_mean']:.3f} | {m.get('rep4_mean', float('nan')):.3f} | "
               f"{m['word_mean']:.1f} | {m['empty_rate']:.2f} | "
               f"{m.get('marker_per_1k', float('nan')):.2f} |")
-    for a in ("plus_a2", "plus_a4", "plus_a8", "prompting"):
-        d = paired_delta(rows, a, "random_s0_a2")
-        if d:
-            print(f"\nPaired {a} - random_s0_a2: {d['mean']:+.3f} "
-                  f"[{d['ci_lo']:+.3f}, {d['ci_hi']:+.3f}], "
-                  f"{d['wins']}/{d['n']} prompts positive")
+
+    random_names = sorted({r["condition"] for r in rows
+                           if r["condition"].startswith("random")})
+    print()
+    for a in ("plus_a2", "plus_a4", "plus_a8"):
+        if not any(r["condition"] == a for r in rows):
+            continue
+        for line in (
+            fmt_delta(f"{a} - baseline", paired_delta(rows, a, "baseline")),
+            fmt_delta(f"{a} - random mean", paired_delta(rows, a, random_names, "mean")),
+            fmt_delta(f"{a} - random max", paired_delta(rows, a, random_names, "max")),
+        ):
+            if line:
+                print(line)
+    line = fmt_delta("prompting - baseline", paired_delta(rows, "prompting", "baseline"))
+    if line:
+        print(line)
 
 
 def main() -> int:
